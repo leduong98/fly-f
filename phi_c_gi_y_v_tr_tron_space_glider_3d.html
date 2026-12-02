@@ -1,0 +1,1711 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Phi Cơ Giấy Vũ Trụ - Tron Space Glider 3D</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Space+Grotesk:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            width: 100vw;
+            height: 100dvh;
+            background: radial-gradient(circle at center, #061024 0%, #02040a 100%);
+            color: #e2e8f0;
+            font-family: 'Space Grotesk', sans-serif;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .font-tron {
+            font-family: 'Orbitron', sans-serif;
+        }
+
+        /* Khung chứa Canvas 3D co giãn linh hoạt */
+        #game-stage {
+            position: relative;
+            flex: 1 1 auto;
+            width: 100%;
+            max-width: 1280px;
+            padding: 4px 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        #canvas-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            border-radius: 20px;
+            overflow: hidden;
+            border: 1px solid rgba(0, 243, 255, 0.35);
+            box-shadow: 0 0 35px rgba(0, 243, 255, 0.14), inset 0 0 25px rgba(0, 243, 255, 0.08);
+            background-color: #02050d;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            background-color: #02050d;
+        }
+
+        /* Nút bấm phong cách Tron Neon */
+        .tron-btn {
+            background: linear-gradient(135deg, rgba(0, 243, 255, 0.22) 0%, rgba(59, 130, 246, 0.32) 100%);
+            border: 1.5px solid #00f3ff;
+            box-shadow: 0 0 18px rgba(0, 243, 255, 0.4), inset 0 0 10px rgba(0, 243, 255, 0.2);
+            color: #ecfeff;
+            transition: all 0.18s ease;
+        }
+        .tron-btn:hover {
+            background: linear-gradient(135deg, rgba(0, 243, 255, 0.4) 0%, rgba(59, 130, 246, 0.5) 100%);
+            box-shadow: 0 0 28px rgba(0, 243, 255, 0.75), inset 0 0 14px rgba(255, 255, 255, 0.35);
+            transform: translateY(-1px) scale(1.02);
+        }
+        .tron-btn:active {
+            transform: translateY(1px) scale(0.98);
+        }
+
+        .ctrl-pill {
+            background: rgba(8, 18, 38, 0.85);
+            border: 1px solid rgba(56, 189, 248, 0.35);
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.4);
+            transition: all 0.15s ease;
+        }
+        .ctrl-pill:hover {
+            border-color: rgba(0, 243, 255, 0.8);
+            box-shadow: 0 0 14px rgba(0, 243, 255, 0.3);
+        }
+
+        /* Thông báo nổi khi nhặt trang bị hoặc kích hoạt vũ khí */
+        @keyframes toastPop {
+            0% { opacity: 0; transform: translate(-50%, 12px) scale(0.9); }
+            15% { opacity: 1; transform: translate(-50%, 0px) scale(1.03); }
+            80% { opacity: 1; transform: translate(-50%, -4px) scale(1); }
+            100% { opacity: 0; transform: translate(-50%, -16px) scale(0.95); }
+        }
+        .cyber-toast {
+            animation: toastPop 1.8s forwards ease-out;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- THANH ĐIỀU KHIỂN & ĐIỂM SỐ PHÍA TRÊN (NGOÀI CANVAS) -->
+    <header class="w-full max-w-6xl px-3 pt-2 pb-1 flex flex-wrap items-center justify-between gap-2 z-20">
+        <!-- Điểm số & Kỷ lục -->
+        <div class="flex items-center gap-3 bg-slate-950/85 border border-cyan-500/35 rounded-2xl px-3.5 py-1.5 backdrop-blur-md shadow-lg">
+            <div>
+                <div class="text-[10px] uppercase tracking-widest text-cyan-400 font-semibold">Điểm Vũ Trụ</div>
+                <div id="hud-score" class="font-tron text-lg sm:text-2xl font-bold text-white leading-tight">0</div>
+            </div>
+            <div class="h-7 w-[1px] bg-cyan-500/25"></div>
+            <div>
+                <div class="text-[10px] uppercase tracking-widest text-fuchsia-400 font-semibold">Thời Gian Sống</div>
+                <div id="hud-time" class="font-tron text-sm sm:text-lg font-bold text-fuchsia-300 leading-tight">0.0s</div>
+            </div>
+            <div class="h-7 w-[1px] bg-cyan-500/25 hidden sm:block"></div>
+            <div class="hidden sm:block">
+                <div class="text-[10px] uppercase tracking-widest text-amber-400 font-semibold">Kỷ Lục</div>
+                <div id="hud-best" class="font-tron text-sm sm:text-lg font-bold text-amber-300 leading-tight">0</div>
+            </div>
+        </div>
+
+        <!-- Trạng thái Vũ Khí Tự Động trên Máy Bay -->
+        <div class="flex items-center gap-2 sm:gap-3 bg-slate-950/85 border border-slate-700/70 rounded-2xl px-3 py-1.5 backdrop-blur-md shadow-lg">
+            <!-- Giáp Năng Lượng -->
+            <div class="flex items-center gap-1.5 px-2 py-0.5 rounded-xl bg-emerald-950/50 border border-emerald-500/30">
+                <span class="text-sm sm:text-base">🛡️</span>
+                <div>
+                    <div class="text-[9px] uppercase text-emerald-400 font-bold">Giáp</div>
+                    <div id="hud-shield" class="font-tron text-xs sm:text-sm font-bold text-emerald-200">0/3</div>
+                </div>
+            </div>
+            <!-- Súng Laser Tự Bắn -->
+            <div class="flex items-center gap-1.5 px-2 py-0.5 rounded-xl bg-rose-950/50 border border-rose-500/30">
+                <span class="text-sm sm:text-base">🔫</span>
+                <div>
+                    <div class="text-[9px] uppercase text-rose-400 font-bold">Súng Auto</div>
+                    <div id="hud-gun" class="font-tron text-xs sm:text-sm font-bold text-rose-200">TẮT</div>
+                </div>
+            </div>
+            <!-- Bom Hạt Nhân Tự Kích Nổ -->
+            <div class="flex items-center gap-1.5 px-2 py-0.5 rounded-xl bg-amber-950/50 border border-amber-500/30">
+                <span class="text-sm sm:text-base">☢️</span>
+                <div>
+                    <div class="text-[9px] uppercase text-amber-400 font-bold">Bom Hạt Nhân</div>
+                    <div id="hud-nuke" class="font-tron text-xs sm:text-sm font-bold text-amber-200">0/3</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Nút tiện ích bên ngoài Canvas -->
+        <div class="flex items-center gap-2">
+            <button id="btn-cam-reset" title="Đặt lại góc nhìn Camera" class="ctrl-pill px-2.5 py-2 rounded-xl text-xs sm:text-sm text-cyan-300 font-semibold cursor-pointer">
+                🎥 Góc Cam Chuẩn
+            </button>
+            <button id="btn-sound" title="Bật/Tắt Âm Thanh" class="ctrl-pill px-2.5 py-2 rounded-xl text-xs sm:text-sm text-slate-200 font-semibold cursor-pointer">
+                🔊
+            </button>
+        </div>
+    </header>
+
+    <!-- KHUNG CHỨA CANVAS 3D CHÍNH -->
+    <main id="game-stage">
+        <div id="canvas-container">
+            <!-- Thông báo nổi khi nhặt đồ / kích nổ -->
+            <div id="toast-layer" class="pointer-events-none absolute top-5 left-0 right-0 z-10 flex justify-center"></div>
+
+            <!-- Hiệu ứng chớp trắng khi Bom Hạt Nhân phát nổ -->
+            <div id="nuke-flash" class="pointer-events-none absolute inset-0 bg-amber-200 opacity-0 transition-opacity duration-300 z-10"></div>
+
+            <!-- Màn hình Bắt đầu -->
+            <div id="modal-start" class="absolute inset-0 z-20 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md">
+                <div class="w-full max-w-lg bg-slate-900/95 border border-cyan-400/50 rounded-3xl p-5 sm:p-7 shadow-[0_0_50px_rgba(0,243,255,0.2)] text-center">
+                    <div class="inline-block px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/40 text-cyan-300 text-[11px] font-tron tracking-widest uppercase mb-2">
+                        TRON 3D ENDLESS SPACE
+                    </div>
+                    <h1 class="font-tron text-2xl sm:text-3xl font-black bg-gradient-to-r from-cyan-300 via-sky-400 to-fuchsia-400 bg-clip-text text-transparent mb-2">
+                        PHI CƠ GIẤY VŨ TRỤ
+                    </h1>
+                    <p class="text-slate-300 text-xs sm:text-sm leading-relaxed mb-4">
+                        Lái chiếc máy bay giấy Neon xuyên qua vành đai thiên thạch vô tận. Sống sót càng lâu tốc độ và điểm thưởng càng tăng vọt!
+                    </p>
+
+                    <!-- Giải thích 3 Trang bị Tự Động & Biến hình -->
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-left mb-5">
+                        <div class="bg-slate-950/80 border border-emerald-500/40 rounded-2xl p-3">
+                            <div class="text-emerald-400 font-bold text-xs sm:text-sm mb-1">🛡️ GIÁP NEON</div>
+                            <p class="text-[11px] text-slate-300 leading-snug">Bọc khiên lưới đa diện quanh máy bay. <strong>Tự động đỡ đòn</strong> và nghiền nát đá khi va chạm.</p>
+                        </div>
+                        <div class="bg-slate-950/80 border border-rose-500/40 rounded-2xl p-3">
+                            <div class="text-rose-400 font-bold text-xs sm:text-sm mb-1">🔫 SÚNG PLASMA</div>
+                            <p class="text-[11px] text-slate-300 leading-snug">Gắn nòng pháo lên hai cánh (nâng tối đa Cấp 3). <strong>Tự động xả đạn</strong> khi quét thấy đá phía trước.</p>
+                        </div>
+                        <div class="bg-slate-950/80 border border-amber-500/40 rounded-2xl p-3">
+                            <div class="text-amber-400 font-bold text-xs sm:text-sm mb-1">☢️ BOM HẠT NHÂN</div>
+                            <p class="text-[11px] text-slate-300 leading-snug">Treo lõi hạt nhân dưới bụng máy bay. <strong>Tự động kích nổ</strong> quét sạch thiên thạch khi đá áp sát nguy hiểm!</p>
+                        </div>
+                    </div>
+
+                    <div class="text-[11px] sm:text-xs text-slate-400 mb-5 space-y-1 bg-slate-950/60 rounded-xl p-2.5 border border-slate-800">
+                        <div>⌨️ <strong>Điều khiển bay:</strong> Phím <kbd class="px-1.5 py-0.5 bg-slate-800 rounded text-cyan-300">W A S D</kbd> hoặc <kbd class="px-1.5 py-0.5 bg-slate-800 rounded text-cyan-300">Phím Mũi Tên</kbd> (trên ĐT: chạm kéo Joystick ảo).</div>
+                        <div>🖱️ <strong>Góc nhìn 3D:</strong> Nhấn giữ & kéo chuột trên màn hình để xoay góc Camera 3D tùy thích!</div>
+                    </div>
+
+                    <button id="btn-start" class="tron-btn font-tron w-full py-3.5 rounded-2xl font-bold text-sm sm:text-base tracking-wider cursor-pointer">
+                        PHÓNG PHI CƠ GIẤY
+                    </button>
+                </div>
+            </div>
+
+            <!-- Màn hình Kết thúc (Game Over) -->
+            <div id="modal-gameover" class="hidden absolute inset-0 z-20 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md">
+                <div class="w-full max-w-md bg-slate-900/95 border border-rose-500/50 rounded-3xl p-6 shadow-[0_0_50px_rgba(244,63,94,0.25)] text-center">
+                    <div class="font-tron text-xs uppercase tracking-widest text-rose-400 mb-1">Tín Hiệu Mất Kết Nối</div>
+                    <h2 class="font-tron text-2xl sm:text-3xl font-black text-white mb-4">PHI CƠ BỊ PHÁ HỦY!</h2>
+
+                    <div class="grid grid-cols-2 gap-3 mb-5">
+                        <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-3">
+                            <div class="text-xs text-slate-400">Tổng Điểm</div>
+                            <div id="over-score" class="font-tron text-xl sm:text-2xl font-bold text-cyan-300">0</div>
+                        </div>
+                        <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-3">
+                            <div class="text-xs text-slate-400">Thời Gian Bay</div>
+                            <div id="over-time" class="font-tron text-xl sm:text-2xl font-bold text-fuchsia-300">0.0s</div>
+                        </div>
+                        <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-3">
+                            <div class="text-xs text-slate-400">Đá Đã Phá Hủy</div>
+                            <div id="over-rocks" class="font-tron text-lg sm:text-xl font-bold text-amber-300">0</div>
+                        </div>
+                        <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-3">
+                            <div class="text-xs text-slate-400">Kỷ Lục Cao Nhất</div>
+                            <div id="over-best" class="font-tron text-lg sm:text-xl font-bold text-emerald-300">0</div>
+                        </div>
+                    </div>
+
+                    <button id="btn-restart" class="tron-btn font-tron w-full py-3.5 rounded-2xl font-bold text-sm sm:text-base tracking-wider cursor-pointer">
+                        GẤP PHI CƠ MỚI & BAY TIẾP
+                    </button>
+                </div>
+            </div>
+
+            <!-- Vòng hiển thị Joystick ảo cho cảm ứng di động -->
+            <div id="touch-joystick-ui" class="hidden pointer-events-none absolute w-28 h-28 rounded-full border-2 border-cyan-400/60 bg-slate-900/40 -translate-x-1/2 -translate-y-1/2 z-10">
+                <div id="touch-knob-ui" class="absolute w-11 h-11 rounded-full bg-cyan-400/80 shadow-[0_0_15px_#00f3ff] left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"></div>
+            </div>
+        </div>
+    </main>
+
+    <!-- THANH ĐIỀU KHIỂN PHỤ & CHẾ ĐỘ LÁI BÊN DƯỚI (NGOÀI CANVAS) -->
+    <footer class="w-full max-w-6xl px-3 pb-2.5 pt-1 flex flex-wrap items-center justify-between gap-2 z-20 text-xs">
+        <div class="flex items-center gap-2 text-slate-400">
+            <span class="inline-block w-2 h-2 rounded-full bg-cyan-400 animate-ping"></span>
+            <span>Tốc độ Warp: <strong id="hud-speed" class="font-tron text-cyan-300">1.0x</strong></span>
+            <span class="hidden md:inline text-slate-600">|</span>
+            <span class="hidden md:inline text-slate-400">Vũ khí kích hoạt <strong>tự động 100%</strong> khi gặp thiên thạch</span>
+        </div>
+
+        <div class="flex items-center gap-2">
+            <button id="btn-mouse-steer" class="ctrl-pill px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-300 cursor-pointer">
+                🖱️ Lái theo Chuột: <span id="label-mouse-steer" class="text-slate-400">TẮT (Kéo chuột xoay Cam)</span>
+            </button>
+            <button id="btn-pause" class="ctrl-pill px-3 py-1.5 rounded-xl text-xs font-semibold text-cyan-300 cursor-pointer">
+                ⏸️ Tạm Dừng
+            </button>
+        </div>
+    </footer>
+
+    <script>
+        /**
+         * =========================================================================
+         * BỘ TỔNG HỢP ÂM THANH SCI-FI TRON (WEB AUDIO API - KHÔNG DÙNG URL NGOÀI)
+         * =========================================================================
+         */
+        class CyberAudio {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) this.ctx = new AudioCtx();
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            tone(startFreq, endFreq, duration, type = 'sawtooth', volume = 0.12) {
+                if (!this.enabled || !this.ctx) return;
+                try {
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(startFreq, now);
+                    osc.frequency.exponentialRampToValueAtTime(Math.max(25, endFreq), now + duration);
+
+                    gain.gain.setValueAtTime(volume, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + duration);
+                } catch (e) {}
+            }
+
+            laser() {
+                this.tone(980, 180, 0.11, 'sawtooth', 0.08);
+            }
+
+            rockBreak() {
+                this.tone(190, 45, 0.18, 'square', 0.11);
+            }
+
+            pickup(kind) {
+                if (kind === 'SHIELD') {
+                    this.tone(440, 880, 0.18, 'triangle', 0.15);
+                    setTimeout(() => this.tone(660, 1320, 0.2, 'sine', 0.14), 70);
+                } else if (kind === 'GUN') {
+                    this.tone(520, 1040, 0.14, 'sawtooth', 0.13);
+                    setTimeout(() => this.tone(780, 1560, 0.16, 'sawtooth', 0.12), 65);
+                } else {
+                    // Bom hạt nhân
+                    this.tone(300, 900, 0.25, 'triangle', 0.18);
+                    setTimeout(() => this.tone(900, 1200, 0.22, 'sine', 0.15), 90);
+                }
+            }
+
+            shieldBlock() {
+                this.tone(620, 140, 0.28, 'triangle', 0.2);
+                this.tone(310, 90, 0.3, 'sawtooth', 0.14);
+            }
+
+            nukeBoom() {
+                this.tone(240, 28, 0.85, 'sawtooth', 0.26);
+                setTimeout(() => this.tone(520, 40, 0.65, 'square', 0.18), 60);
+            }
+
+            gameOver() {
+                this.tone(320, 40, 0.65, 'sawtooth', 0.24);
+                setTimeout(() => this.tone(180, 32, 0.55, 'square', 0.2), 150);
+            }
+        }
+
+        const sfx = new CyberAudio();
+
+        /**
+         * =========================================================================
+         * CẤU HÌNH KHÔNG GIAN 3D & TRẠNG THÁI GAME
+         * =========================================================================
+         */
+        const BOUNDS_X = 24;   // Biên ngang vùng bay
+        const BOUNDS_Y = 13.5; // Biên dọc vùng bay
+        const SPAWN_Z = -210;  // Khoảng cách sinh thiên thạch & vật phẩm từ xa
+
+        let scene, camera, renderer;
+        let playerGroup, planeBodyGroup, shieldVisualGroup, gunVisualGroup, nukeVisualGroup;
+        let gridLines = [];
+        let starPoints;
+
+        // Danh sách các thực thể động trong không gian 3D
+        let asteroids = [];
+        let items = [];
+        let lasers = [];
+        let particles = [];
+        let shockwaves = [];
+        let engineTrail = [];
+
+        // Biến trạng thái trò chơi
+        let gameState = 'START'; // START | PLAYING | PAUSED | GAMEOVER
+        let score = 0;
+        let bestScore = 0;
+        let survivalTime = 0;
+        let rocksDestroyed = 0;
+        let speedMultiplier = 1.0;
+
+        // Thông số máy bay & Trang bị nâng cấp
+        const planeState = {
+            x: 0,
+            y: 0,
+            vx: 0,
+            vy: 0,
+            shieldCount: 0,     // Tối đa 3 lớp giáp
+            gunTimer: 0,        // Thời gian duy trì Súng Auto (giây)
+            gunLevel: 0,        // Cấp súng 1 -> 3 (tăng số nòng & tốc độ bắn)
+            gunCooldown: 0,
+            nukeCount: 0,       // Tối đa 3 quả Bom Hạt Nhân treo dưới bụng
+            nukeCooldown: 0,    // Tránh nổ 2 quả cùng 1 tích tắc
+            invulnTimer: 0      // Bất tử ngắn sau khi đỡ đòn / nổ bom
+        };
+
+        // Góc xoay Camera bằng chuột (mousedown, mousemove, mouseup)
+        const camOrbit = {
+            isDragging: false,
+            lastX: 0,
+            lastY: 0,
+            yaw: 0,
+            pitch: 0.16,
+            targetYaw: 0,
+            targetPitch: 0.16
+        };
+
+        let mouseSteerEnabled = false;
+        const mouseNorm = { x: 0, y: 0 };
+
+        // Điều khiển bàn phím & cảm ứng
+        const keys = {};
+        const touchJoy = {
+            active: false,
+            id: null,
+            startX: 0,
+            startY: 0,
+            dx: 0,
+            dy: 0,
+            maxDist: 48
+        };
+
+        // Đọc điểm cao nhất từ bộ nhớ trình duyệt
+        try {
+            bestScore = parseInt(localStorage.getItem('tron_paper_glider_best') || '0', 10) || 0;
+        } catch (e) {
+            bestScore = 0;
+        }
+        document.getElementById('hud-best').textContent = bestScore;
+
+        /**
+         * =========================================================================
+         * KHỞI TẠO KHÔNG GIAN VŨ TRỤ TRON & MÔ HÌNH MÁY BAY GIẤY 3D
+         * =========================================================================
+         */
+        function initThreeScene() {
+            const container = document.getElementById('canvas-container');
+            const w = container.clientWidth || 800;
+            const h = container.clientHeight || 500;
+
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x02050d);
+            scene.fog = new THREE.FogExp2(0x02050d, 0.0062);
+
+            camera = new THREE.PerspectiveCamera(62, w / h, 0.1, 350);
+            camera.position.set(0, 5.5, 17);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+            renderer.setSize(w, h);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+            container.insertBefore(renderer.domElement, container.firstChild);
+
+            // Ánh sáng không gian Neon
+            const ambient = new THREE.AmbientLight(0x88ccff, 0.65);
+            scene.add(ambient);
+
+            const dirLight = new THREE.DirectionalLight(0x00f3ff, 1.1);
+            dirLight.position.set(15, 30, 25);
+            scene.add(dirLight);
+
+            const backLight = new THREE.PointLight(0xff00aa, 1.2, 90);
+            backLight.position.set(0, -10, 15);
+            scene.add(backLight);
+
+            buildTronEnvironment();
+            buildTronPaperAirplane();
+
+            window.addEventListener('resize', onWindowResize);
+        }
+
+        /**
+         * Tạo đường hầm lưới không gian Tron + Bầu trời sao Vũ Trụ + Mặt trời lưới Synth
+         */
+        function buildTronEnvironment() {
+            // 1. Khung đường hầm lưới điện tử chạy vô tận (trên & dưới)
+            const tunnelRadiusX = BOUNDS_X + 6;
+            const tunnelRadiusY = BOUNDS_Y + 4.5;
+
+            // Các thanh dọc cố định định hình hành lang bay
+            const railMat = new THREE.LineBasicMaterial({ color: 0x0ea5e9, transparent: true, opacity: 0.28 });
+            const corners = [
+                [-tunnelRadiusX, -tunnelRadiusY],
+                [tunnelRadiusX, -tunnelRadiusY],
+                [tunnelRadiusX, tunnelRadiusY],
+                [-tunnelRadiusX, tunnelRadiusY],
+                [0, -tunnelRadiusY],
+                [0, tunnelRadiusY]
+            ];
+            corners.forEach(([cx, cy]) => {
+                const pts = [new THREE.Vector3(cx, cy, 25), new THREE.Vector3(cx, cy, SPAWN_Z)];
+                const geo = new THREE.BufferGeometry().setFromPoints(pts);
+                scene.add(new THREE.Line(geo, railMat));
+            });
+
+            // Các khung chữ nhật ngang trôi về phía người chơi tạo cảm giác lao đi với tốc độ ánh sáng
+            for (let i = 0; i < 18; i++) {
+                const zPos = 20 - i * 13;
+                const rectPts = [
+                    new THREE.Vector3(-tunnelRadiusX, -tunnelRadiusY, 0),
+                    new THREE.Vector3(tunnelRadiusX, -tunnelRadiusY, 0),
+                    new THREE.Vector3(tunnelRadiusX, tunnelRadiusY, 0),
+                    new THREE.Vector3(-tunnelRadiusX, tunnelRadiusY, 0),
+                    new THREE.Vector3(-tunnelRadiusX, -tunnelRadiusY, 0)
+                ];
+                const frameGeo = new THREE.BufferGeometry().setFromPoints(rectPts);
+                const frameMat = new THREE.LineBasicMaterial({
+                    color: i % 2 === 0 ? 0x00f3ff : 0xa855f7,
+                    transparent: true,
+                    opacity: 0.18
+                });
+                const lineLoop = new THREE.Line(frameGeo, frameMat);
+                lineLoop.position.z = zPos;
+                scene.add(lineLoop);
+                gridLines.push(lineLoop);
+            }
+
+            // 2. Bầu trời sao 3D rực rỡ ngoài vũ trụ
+            const starCount = 900;
+            const starPos = new Float32Array(starCount * 3);
+            const starColors = new Float32Array(starCount * 3);
+            const palette = [
+                new THREE.Color(0x00f3ff),
+                new THREE.Color(0xffffff),
+                new THREE.Color(0xf472b6),
+                new THREE.Color(0x818cf8)
+            ];
+
+            for (let i = 0; i < starCount; i++) {
+                starPos[i * 3] = (Math.random() - 0.5) * 220;
+                starPos[i * 3 + 1] = (Math.random() - 0.5) * 150;
+                starPos[i * 3 + 2] = -Math.random() * 240 + 20;
+
+                const c = palette[i % palette.length];
+                starColors[i * 3] = c.r;
+                starColors[i * 3 + 1] = c.g;
+                starColors[i * 3 + 2] = c.b;
+            }
+            const starGeo = new THREE.BufferGeometry();
+            starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+            starGeo.setAttribute('color', new THREE.BufferAttribute(starColors, 3));
+            const starMat = new THREE.PointsMaterial({
+                size: 0.55,
+                vertexColors: true,
+                transparent: true,
+                opacity: 0.85
+            });
+            starPoints = new THREE.Points(starGeo, starMat);
+            scene.add(starPoints);
+
+            // 3. Vòng cổng Tinh Vân Tron ở chân trời xa
+            const horizonPortal = new THREE.Group();
+            horizonPortal.position.set(0, 0, -205);
+            const ring1 = new THREE.Mesh(
+                new THREE.TorusGeometry(34, 0.35, 8, 48),
+                new THREE.MeshBasicMaterial({ color: 0x00f3ff, transparent: true, opacity: 0.35 })
+            );
+            const ring2 = new THREE.Mesh(
+                new THREE.TorusGeometry(24, 0.25, 8, 6),
+                new THREE.MeshBasicMaterial({ color: 0xd946ef, transparent: true, opacity: 0.35 })
+            );
+            horizonPortal.add(ring1, ring2);
+            scene.add(horizonPortal);
+            scene.userData.horizonPortal = horizonPortal;
+        }
+
+        /**
+         * Thiết kế Mô hình 3D Máy Bay Giấy Origami chuẩn phong cách Tron
+         * kèm theo các nhóm nâng cấp trực quan: Giáp, Súng, Bom Hạt Nhân
+         */
+        function buildTronPaperAirplane() {
+            playerGroup = new THREE.Group();
+            planeBodyGroup = new THREE.Group();
+            playerGroup.add(planeBodyGroup);
+
+            // Đỉnh 3D chuẩn của một chiếc máy bay giấy gấp nếp (mũi hướng về -Z)
+            // 0: Mũi nhọn phía trước (0, 0.15, -3.4)
+            // 1: Đỉnh sống lưng đuôi (0, 0.25, 1.8)
+            // 2: Đáy nếp gấp bụng dưới (0, -0.75, 1.65)
+            // 3: Mép cánh trái (-2.55, 0.32, 1.75)
+            // 4: Mép cánh phải (2.55, 0.32, 1.75)
+            // 5: Đầu cánh vểnh trái (-2.85, 0.78, 1.95)
+            // 6: Đầu cánh vểnh phải (2.85, 0.78, 1.95)
+            const vertices = new Float32Array([
+                // Cánh chính bên trái
+                0, 0.15, -3.4,   -2.55, 0.32, 1.75,    0, 0.25, 1.8,
+                // Cánh chính bên phải
+                0, 0.15, -3.4,    0, 0.25, 1.8,        2.55, 0.32, 1.75,
+                // Sống bụng trái (nếp gấp giấy ở giữa)
+                0, 0.15, -3.4,    0, 0.25, 1.8,        0, -0.75, 1.65,
+                // Sống bụng phải
+                0, 0.15, -3.4,    0, -0.75, 1.65,      0, 0.25, 1.8,
+                // Mép vểnh khí động học cánh trái (winglet)
+                0, 0.15, -3.4,   -2.85, 0.78, 1.95,   -2.55, 0.32, 1.75,
+                // Mép vểnh khí động học cánh phải (winglet)
+                0, 0.15, -3.4,    2.55, 0.32, 1.75,    2.85, 0.78, 1.95
+            ]);
+
+            const origamiGeo = new THREE.BufferGeometry();
+            origamiGeo.setAttribute('position', new THREE.BufferAttribute(vertices, 3));
+            origamiGeo.computeVertexNormals();
+
+            // Lớp vỏ tối màu phản quang công nghệ Tron
+            const hullMat = new THREE.MeshStandardMaterial({
+                color: 0x071936,
+                emissive: 0x003b5c,
+                emissiveIntensity: 0.75,
+                roughness: 0.25,
+                metalness: 0.8,
+                side: THREE.DoubleSide
+            });
+            const hullMesh = new THREE.Mesh(origamiGeo, hullMat);
+            planeBodyGroup.add(hullMesh);
+
+            // Các đường viền nếp gấp phát sáng Neon Cyan đặc trưng của máy bay giấy Tron
+            const creaseSegments = new Float32Array([
+                // Viền mũi -> cánh trái -> đuôi
+                0, 0.15, -3.4,  -2.55, 0.32, 1.75,
+                -2.55, 0.32, 1.75,  0, 0.25, 1.8,
+                // Viền mũi -> cánh phải -> đuôi
+                0, 0.15, -3.4,   2.55, 0.32, 1.75,
+                2.55, 0.32, 1.75,   0, 0.25, 1.8,
+                // Đường sống lưng giữa & đáy bụng
+                0, 0.15, -3.4,   0, 0.25, 1.8,
+                0, 0.15, -3.4,   0, -0.75, 1.65,
+                0, 0.25, 1.8,    0, -0.75, 1.65,
+                // Đường cánh vểnh hai bên
+                0, 0.15, -3.4,  -2.85, 0.78, 1.95,
+                -2.85, 0.78, 1.95, -2.55, 0.32, 1.75,
+                0, 0.15, -3.4,   2.85, 0.78, 1.95,
+                2.85, 0.78, 1.95,  2.55, 0.32, 1.75
+            ]);
+            const lineGeo = new THREE.BufferGeometry();
+            lineGeo.setAttribute('position', new THREE.BufferAttribute(creaseSegments, 3));
+            const lineMat = new THREE.LineBasicMaterial({ color: 0x00f3ff });
+            const neonCreases = new THREE.LineSegments(lineGeo, lineMat);
+            planeBodyGroup.add(neonCreases);
+
+            // Lõi phản lực Neon phía đuôi giấy
+            const thruster = new THREE.Mesh(
+                new THREE.OctahedronGeometry(0.28, 0),
+                new THREE.MeshBasicMaterial({ color: 0x67e8f9 })
+            );
+            thruster.position.set(0, 0.05, 1.85);
+            planeBodyGroup.add(thruster);
+
+            // =================================================================
+            // NHÓM NÂNG CẤP 1: GIÁP NĂNG LƯỢNG (SHIELD UPGRADE VISUALS)
+            // =================================================================
+            shieldVisualGroup = new THREE.Group();
+            // Cầu lưới bảo vệ đa diện bên ngoài máy bay
+            const domeGeo = new THREE.IcosahedronGeometry(3.35, 1);
+            const domeEdges = new THREE.EdgesGeometry(domeGeo);
+            const domeWire = new THREE.LineSegments(
+                domeEdges,
+                new THREE.LineBasicMaterial({ color: 0x10b981, transparent: true, opacity: 0.55 })
+            );
+            const domeFill = new THREE.Mesh(
+                domeGeo,
+                new THREE.MeshBasicMaterial({ color: 0x10b981, transparent: true, opacity: 0.08, side: THREE.DoubleSide })
+            );
+            // Tấm ốp giáp viền cánh phát sáng màu lục bảo
+            const armorPlateGeo = new THREE.BoxGeometry(1.5, 0.08, 0.55);
+            const armorPlateMat = new THREE.MeshBasicMaterial({ color: 0x34d399 });
+            const leftArmor = new THREE.Mesh(armorPlateGeo, armorPlateMat);
+            leftArmor.position.set(-1.35, 0.36, 0.7);
+            leftArmor.rotation.y = 0.45;
+            const rightArmor = new THREE.Mesh(armorPlateGeo, armorPlateMat);
+            rightArmor.position.set(1.35, 0.36, 0.7);
+            rightArmor.rotation.y = -0.45;
+
+            // Vòng quay biểu thị số lớp giáp
+            const shieldRing = new THREE.Mesh(
+                new THREE.TorusGeometry(2.9, 0.045, 8, 36),
+                new THREE.MeshBasicMaterial({ color: 0x6ee7b7 })
+            );
+            shieldRing.rotation.x = Math.PI / 2;
+
+            shieldVisualGroup.add(domeWire, domeFill, leftArmor, rightArmor, shieldRing);
+            shieldVisualGroup.userData = { domeWire, shieldRing };
+            shieldVisualGroup.visible = false;
+            playerGroup.add(shieldVisualGroup);
+
+            // =================================================================
+            // NHÓM NÂNG CẤP 2: SÚNG PLASMA TỰ ĐỘNG (GUN UPGRADE VISUALS)
+            // =================================================================
+            gunVisualGroup = new THREE.Group();
+            const makeTurret = (xPos, yPos, colorHex) => {
+                const pod = new THREE.Group();
+                const barrel = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.09, 0.13, 1.95, 8),
+                    new THREE.MeshBasicMaterial({ color: colorHex })
+                );
+                barrel.rotation.x = Math.PI / 2;
+                const muzzle = new THREE.Mesh(
+                    new THREE.TorusGeometry(0.15, 0.035, 6, 12),
+                    new THREE.MeshBasicMaterial({ color: 0xffffff })
+                );
+                muzzle.position.z = -0.95;
+                pod.add(barrel, muzzle);
+                pod.position.set(xPos, yPos, 0.45);
+                return pod;
+            };
+            const leftGun = makeTurret(-1.45, 0.12, 0xff007f);
+            const rightGun = makeTurret(1.45, 0.12, 0xff007f);
+            const centerRailgun = makeTurret(0, 0.55, 0xfbbf24); // Xuất hiện khi Súng lên Cấp 2+
+            gunVisualGroup.add(leftGun, rightGun, centerRailgun);
+            gunVisualGroup.userData = { centerRailgun };
+            gunVisualGroup.visible = false;
+            planeBodyGroup.add(gunVisualGroup);
+
+            // =================================================================
+            // NHÓM NÂNG CẤP 3: LÕI BOM HẠT NHÂN (NUKE UPGRADE VISUALS)
+            // =================================================================
+            nukeVisualGroup = new THREE.Group();
+            const nukePods = [];
+            const nukeOffsets = [
+                [0, -0.95, 0.6],      // Quả số 1: Chính giữa bụng máy bay
+                [-0.75, -0.55, 1.1],  // Quả số 2: Giá treo trái
+                [0.75, -0.55, 1.1]    // Quả số 3: Giá treo phải
+            ];
+            nukeOffsets.forEach(([nx, ny, nz]) => {
+                const warhead = new THREE.Group();
+                const core = new THREE.Mesh(
+                    new THREE.OctahedronGeometry(0.32, 1),
+                    new THREE.MeshBasicMaterial({ color: 0xf59e0b })
+                );
+                const atomRing1 = new THREE.Mesh(
+                    new THREE.TorusGeometry(0.46, 0.03, 6, 18),
+                    new THREE.MeshBasicMaterial({ color: 0xfef08a })
+                );
+                const atomRing2 = atomRing1.clone();
+                atomRing2.rotation.x = Math.PI / 2;
+                warhead.add(core, atomRing1, atomRing2);
+                warhead.position.set(nx, ny, nz);
+                nukeVisualGroup.add(warhead);
+                nukePods.push(warhead);
+            });
+            nukeVisualGroup.userData = { nukePods };
+            nukeVisualGroup.visible = false;
+            planeBodyGroup.add(nukeVisualGroup);
+
+            scene.add(playerGroup);
+        }
+
+        /**
+         * Đồng bộ ngoại hình 3D của máy bay giấy & HUD ngay khi nhặt hoặc tiêu hao trang bị
+         */
+        function syncEquipmentVisualsAndHUD() {
+            // 1. Giáp Năng Lượng
+            shieldVisualGroup.visible = planeState.shieldCount > 0;
+            if (planeState.shieldCount > 0) {
+                const scaleFactor = 0.92 + planeState.shieldCount * 0.05;
+                shieldVisualGroup.scale.setScalar(scaleFactor);
+            }
+            document.getElementById('hud-shield').textContent = `${planeState.shieldCount}/3`;
+
+            // 2. Súng Plasma Tự Bắn
+            const hasGun = planeState.gunTimer > 0;
+            gunVisualGroup.visible = hasGun;
+            if (hasGun) {
+                gunVisualGroup.userData.centerRailgun.visible = planeState.gunLevel >= 2;
+                document.getElementById('hud-gun').textContent = `LV${planeState.gunLevel} (${planeState.gunTimer.toFixed(0)}s)`;
+            } else {
+                planeState.gunLevel = 0;
+                document.getElementById('hud-gun').textContent = 'TẮT';
+            }
+
+            // 3. Bom Hạt Nhân Tự Động
+            nukeVisualGroup.visible = planeState.nukeCount > 0;
+            const pods = nukeVisualGroup.userData.nukePods;
+            for (let i = 0; i < pods.length; i++) {
+                pods[i].visible = i < planeState.nukeCount;
+            }
+            document.getElementById('hud-nuke').textContent = `${planeState.nukeCount}/3`;
+        }
+
+        /**
+         * Hiển thị thông báo nổi ngắn gọn trong không gian
+         */
+        function showToast(message, borderClass = 'border-cyan-400 text-cyan-200') {
+            const layer = document.getElementById('toast-layer');
+            const badge = document.createElement('div');
+            badge.className = `cyber-toast absolute font-tron text-xs sm:text-sm font-bold px-4 py-1.5 rounded-full bg-slate-950/90 border ${borderClass} shadow-lg whitespace-nowrap`;
+            badge.textContent = message;
+            layer.appendChild(badge);
+            setTimeout(() => {
+                if (badge.parentNode) badge.parentNode.removeChild(badge);
+            }, 1850);
+        }
+
+        /**
+         * =========================================================================
+         * SINH NGẪU NHIÊN THIÊN THẠCH VŨ TRỤ & VẬT PHẨM NÂNG CẤP TRON
+         * =========================================================================
+         */
+        function spawnAsteroid(customZ = SPAWN_Z) {
+            // Kích thước ngẫu nhiên đa dạng từ mảnh thiên thạch nhỏ đến tảng đá khổng lồ
+            const radius = 1.15 + Math.pow(Math.random(), 1.35) * 4.85;
+            const detail = radius > 3.6 ? 1 : 0;
+            const baseGeo = new THREE.IcosahedronGeometry(radius, detail);
+
+            // Biến dạng ngẫu nhiên các đỉnh để tạo hình thù viên đá không gian gồ ghề độc nhất
+            const posAttr = baseGeo.attributes.position;
+            const vertexMap = new Map();
+            for (let i = 0; i < posAttr.count; i++) {
+                const vx = posAttr.getX(i);
+                const vy = posAttr.getY(i);
+                const vz = posAttr.getZ(i);
+                const key = `${vx.toFixed(2)}_${vy.toFixed(2)}_${vz.toFixed(2)}`;
+                let factor = vertexMap.get(key);
+                if (factor === undefined) {
+                    factor = 0.76 + Math.random() * 0.44;
+                    vertexMap.set(key, factor);
+                }
+                posAttr.setXYZ(i, vx * factor, vy * factor, vz * factor);
+            }
+            baseGeo.computeVertexNormals();
+
+            const rockGroup = new THREE.Group();
+
+            // Khối đá đen ánh tím/xanh sẫm kiểu Tron
+            const rockMesh = new THREE.Mesh(
+                baseGeo,
+                new THREE.MeshStandardMaterial({
+                    color: 0x0f172a,
+                    emissive: radius > 3.8 ? 0x3b0764 : 0x1e1b4b,
+                    roughness: 0.7,
+                    metalness: 0.35,
+                    flatShading: true
+                })
+            );
+
+            // Viền lưới Neon rực sáng quanh cạnh đá giúp nhận diện khoảng cách 3D cực rõ
+            const edgeColor = radius > 3.8 ? 0xf97316 : (radius > 2.3 ? 0xe879f9 : 0x38bdf8);
+            const wireEdges = new THREE.LineSegments(
+                new THREE.EdgesGeometry(baseGeo, 18),
+                new THREE.LineBasicMaterial({ color: edgeColor, transparent: true, opacity: 0.88 })
+            );
+
+            rockGroup.add(rockMesh, wireEdges);
+
+            // Vị trí xuất hiện ngẫu nhiên phủ rộng vùng bay (đôi khi nhắm gần đường bay người chơi)
+            const targetPlayerBias = Math.random() < 0.32;
+            const spawnX = targetPlayerBias
+                ? THREE.MathUtils.clamp(planeState.x + (Math.random() - 0.5) * 14, -BOUNDS_X, BOUNDS_X)
+                : (Math.random() - 0.5) * (BOUNDS_X * 2.1);
+            const spawnY = targetPlayerBias
+                ? THREE.MathUtils.clamp(planeState.y + (Math.random() - 0.5) * 9, -BOUNDS_Y, BOUNDS_Y)
+                : (Math.random() - 0.5) * (BOUNDS_Y * 2.1);
+
+            rockGroup.position.set(spawnX, spawnY, customZ);
+
+            // Đá lớn cần nhiều phát đạn laser hơn một chút (Bom hạt nhân & Giáp vẫn phá ngay lập tức)
+            const hp = Math.max(1, Math.round(radius * 0.75));
+
+            scene.add(rockGroup);
+            asteroids.push({
+                mesh: rockGroup,
+                radius: radius * 0.92,
+                hp,
+                maxHp: hp,
+                edgeColor,
+                rotVel: new THREE.Vector3(
+                    (Math.random() - 0.5) * 2.2,
+                    (Math.random() - 0.5) * 2.2,
+                    (Math.random() - 0.5) * 2.2
+                )
+            });
+        }
+
+        /**
+         * Sinh vật phẩm nâng cấp lơ lửng trong vũ trụ: SHIELD (Giáp) | GUN (Súng) | NUKE (Bom Hạt Nhân)
+         */
+        function spawnPowerUp() {
+            const roll = Math.random();
+            let type = 'GUN';
+            let mainColor = 0xff007f;
+            if (roll < 0.36) {
+                type = 'SHIELD';
+                mainColor = 0x10b981;
+            } else if (roll < 0.76) {
+                type = 'GUN';
+                mainColor = 0xff007f;
+            } else {
+                type = 'NUKE';
+                mainColor = 0xf59e0b;
+            }
+
+            const itemGroup = new THREE.Group();
+
+            // Vòng hào quang xoay bên ngoài vật phẩm
+            const outerRing = new THREE.Mesh(
+                new THREE.TorusGeometry(1.45, 0.08, 8, 28),
+                new THREE.MeshBasicMaterial({ color: mainColor })
+            );
+            itemGroup.add(outerRing);
+
+            // Biểu tượng 3D đặc trưng bên trong từng loại trang bị
+            if (type === 'SHIELD') {
+                const shieldCore = new THREE.LineSegments(
+                    new THREE.EdgesGeometry(new THREE.IcosahedronGeometry(0.95, 0)),
+                    new THREE.LineBasicMaterial({ color: 0x6ee7b7 })
+                );
+                itemGroup.add(shieldCore);
+            } else if (type === 'GUN') {
+                const b1 = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.14, 0.14, 1.5, 8),
+                    new THREE.MeshBasicMaterial({ color: 0xfda4af })
+                );
+                b1.rotation.z = Math.PI / 4;
+                const b2 = b1.clone();
+                b2.rotation.z = -Math.PI / 4;
+                itemGroup.add(b1, b2);
+            } else {
+                const atomCore = new THREE.Mesh(
+                    new THREE.OctahedronGeometry(0.65, 0),
+                    new THREE.MeshBasicMaterial({ color: 0xfef08a })
+                );
+                const orbit = new THREE.Mesh(
+                    new THREE.TorusGeometry(1.05, 0.05, 6, 20),
+                    new THREE.MeshBasicMaterial({ color: 0xf59e0b })
+                );
+                orbit.rotation.x = Math.PI / 3;
+                itemGroup.add(atomCore, orbit);
+            }
+
+            itemGroup.position.set(
+                (Math.random() - 0.5) * (BOUNDS_X * 1.65),
+                (Math.random() - 0.5) * (BOUNDS_Y * 1.65),
+                SPAWN_Z
+            );
+
+            scene.add(itemGroup);
+            items.push({
+                mesh: itemGroup,
+                type,
+                color: mainColor,
+                radius: 1.85
+            });
+        }
+
+        /**
+         * =========================================================================
+         * HIỆU ỨNG HẠT VỠ 3D, TIA LASER AUTO & SÓNG XUNG KÍCH HẠT NHÂN
+         * =========================================================================
+         */
+        function spawnExplosion3D(pos, colorHex, count = 18, speedScale = 1) {
+            const geo = new THREE.TetrahedronGeometry(0.28, 0);
+            for (let i = 0; i < count; i++) {
+                const mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 1 });
+                const shard = new THREE.Mesh(geo, mat);
+                shard.position.copy(pos);
+                const dir = new THREE.Vector3(
+                    (Math.random() - 0.5) * 2,
+                    (Math.random() - 0.5) * 2,
+                    (Math.random() - 0.5) * 2
+                ).normalize().multiplyScalar((6 + Math.random() * 18) * speedScale);
+
+                scene.add(shard);
+                particles.push({
+                    mesh: shard,
+                    vel: dir,
+                    life: 1.0,
+                    decay: 1.2 + Math.random() * 0.9
+                });
+            }
+        }
+
+        /**
+         * Súng trên cánh TỰ ĐỘNG khóa mục tiêu và khai hỏa khi có thiên thạch phía trước
+         */
+        function tryAutoFireLasers(dt) {
+            if (planeState.gunTimer <= 0) return;
+
+            planeState.gunTimer = Math.max(0, planeState.gunTimer - dt);
+            if (planeState.gunTimer === 0) {
+                syncEquipmentVisualsAndHUD();
+                showToast('🔫 SÚNG PLASMA ĐÃ HẾT NĂNG LƯỢNG', 'border-slate-500 text-slate-300');
+                return;
+            }
+
+            planeState.gunCooldown -= dt;
+            if (planeState.gunCooldown > 0) return;
+
+            // Quét tìm thiên thạch nguy hiểm nhất trong hành lang phía trước mũi máy bay
+            let bestTarget = null;
+            let bestDistZ = Infinity;
+
+            for (let i = 0; i < asteroids.length; i++) {
+                const rock = asteroids[i];
+                const dz = playerGroup.position.z - rock.mesh.position.z; // Dương nghĩa là đá đang ở phía trước
+                if (dz > 4 && dz < 145) {
+                    const dx = Math.abs(rock.mesh.position.x - playerGroup.position.x);
+                    const dy = Math.abs(rock.mesh.position.y - playerGroup.position.y);
+                    // Khẩu độ radar tự động quét rộng hơn khi nâng cấp Súng
+                    const scanRadius = 7.5 + planeState.gunLevel * 2.5 + rock.radius;
+                    if (dx < scanRadius && dy < scanRadius && dz < bestDistZ) {
+                        bestDistZ = dz;
+                        bestTarget = rock;
+                    }
+                }
+            }
+
+            if (!bestTarget) return;
+
+            // Tốc độ xả đạn nhanh dần theo cấp độ Súng
+            planeState.gunCooldown = planeState.gunLevel >= 3 ? 0.13 : (planeState.gunLevel === 2 ? 0.17 : 0.22);
+            sfx.laser();
+
+            const muzzleOffsets = [
+                new THREE.Vector3(-1.45, 0.12, -0.6),
+                new THREE.Vector3(1.45, 0.12, -0.6)
+            ];
+            if (planeState.gunLevel >= 2) {
+                muzzleOffsets.push(new THREE.Vector3(0, 0.55, -0.8));
+            }
+
+            const targetPoint = bestTarget.mesh.position.clone();
+            // Đón đầu nhẹ quãng đường đá đang lao tới
+            targetPoint.z += Math.min(18, bestDistZ * 0.22);
+
+            muzzleOffsets.forEach((offset, idx) => {
+                const worldStart = offset.clone().applyMatrix4(planeBodyGroup.matrixWorld);
+                const dir = targetPoint.clone().sub(worldStart).normalize();
+
+                const boltGeo = new THREE.CylinderGeometry(0.08, 0.08, 2.8, 6);
+                boltGeo.rotateX(Math.PI / 2);
+                const boltColor = idx === 2 ? 0xfbbf24 : 0xff007f;
+                const boltMesh = new THREE.Mesh(boltGeo, new THREE.MeshBasicMaterial({ color: boltColor }));
+                boltMesh.position.copy(worldStart);
+                boltMesh.lookAt(worldStart.clone().add(dir));
+
+                scene.add(boltMesh);
+                lasers.push({
+                    mesh: boltMesh,
+                    vel: dir.multiplyScalar(165),
+                    life: 1.25
+                });
+            });
+        }
+
+        /**
+         * Bom Hạt Nhân TỰ ĐỘNG kích nổ khi phát hiện thiên thạch lọt vào vùng nguy hiểm sát máy bay
+         */
+        function triggerAutoNuclearBlast() {
+            planeState.nukeCount = Math.max(0, planeState.nukeCount - 1);
+            planeState.nukeCooldown = 1.4;
+            planeState.invulnTimer = 1.2;
+            syncEquipmentVisualsAndHUD();
+            sfx.nukeBoom();
+
+            // Hiệu ứng chớp sáng hạt nhân nhẹ trên màn hình
+            const flashEl = document.getElementById('nuke-flash');
+            flashEl.style.opacity = '0.65';
+            setTimeout(() => { flashEl.style.opacity = '0'; }, 220);
+
+            // Tạo vòng sóng xung kích cầu 3D khổng lồ quét qua vũ trụ
+            const waveGroup = new THREE.Group();
+            waveGroup.position.copy(playerGroup.position);
+            const sphereWire = new THREE.LineSegments(
+                new THREE.EdgesGeometry(new THREE.IcosahedronGeometry(2.5, 2)),
+                new THREE.LineBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.95 })
+            );
+            const ringMesh = new THREE.Mesh(
+                new THREE.TorusGeometry(3.0, 0.22, 8, 40),
+                new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.95 })
+            );
+            waveGroup.add(sphereWire, ringMesh);
+            scene.add(waveGroup);
+            shockwaves.push({ mesh: waveGroup, scale: 1, alpha: 1 });
+
+            // Quét sạch toàn bộ thiên thạch trong tầm nhìn và cộng điểm lớn!
+            let cleared = 0;
+            for (let i = asteroids.length - 1; i >= 0; i--) {
+                const rock = asteroids[i];
+                if (rock.mesh.position.z > -185 && rock.mesh.position.z < 18) {
+                    spawnExplosion3D(rock.mesh.position, 0xfbbf24, 10, 1.3);
+                    scene.remove(rock.mesh);
+                    asteroids.splice(i, 1);
+                    cleared++;
+                    rocksDestroyed++;
+                }
+            }
+
+            const bonus = 150 + cleared * 35;
+            score += bonus;
+            showToast(`☢️ BOM HẠT NHÂN TỰ KÍCH NỔ! QUÉT SẠCH ${cleared} ĐÁ (+${bonus})`, 'border-amber-400 text-amber-200');
+        }
+
+        /**
+         * =========================================================================
+         * QUẢN LÝ VÒNG ĐỜI GAME (BẮT ĐẦU, KẾT THÚC, DỌN DẸP)
+         * =========================================================================
+         */
+        function clearEntities(list) {
+            for (let i = list.length - 1; i >= 0; i--) {
+                scene.remove(list[i].mesh);
+            }
+            list.length = 0;
+        }
+
+        function startGame() {
+            sfx.init();
+            clearEntities(asteroids);
+            clearEntities(items);
+            clearEntities(lasers);
+            clearEntities(particles);
+            clearEntities(shockwaves);
+            clearEntities(engineTrail);
+
+            score = 0;
+            survivalTime = 0;
+            rocksDestroyed = 0;
+            speedMultiplier = 1.0;
+
+            planeState.x = 0;
+            planeState.y = 0;
+            planeState.vx = 0;
+            planeState.vy = 0;
+            planeState.shieldCount = 1; // Tặng 1 lớp Giáp khởi đầu để người chơi thấy ngay hiệu ứng giáp
+            planeState.gunTimer = 0;
+            planeState.gunLevel = 0;
+            planeState.gunCooldown = 0;
+            planeState.nukeCount = 0;
+            planeState.nukeCooldown = 0;
+            planeState.invulnTimer = 1.0;
+
+            playerGroup.position.set(0, 0, 0);
+            playerGroup.visible = true;
+            planeBodyGroup.rotation.set(0, 0, 0);
+
+            syncEquipmentVisualsAndHUD();
+
+            // Rải sẵn một vài thiên thạch ở xa để vũ trụ sống động ngay lập tức
+            for (let z = -65; z >= SPAWN_Z; z -= 16) {
+                spawnAsteroid(z);
+            }
+
+            gameState = 'PLAYING';
+            document.getElementById('modal-start').classList.add('hidden');
+            document.getElementById('modal-gameover').classList.add('hidden');
+            document.getElementById('btn-pause').textContent = '⏸️ Tạm Dừng';
+        }
+
+        function triggerGameOver() {
+            gameState = 'GAMEOVER';
+            sfx.gameOver();
+            spawnExplosion3D(playerGroup.position, 0x00f3ff, 35, 1.5);
+            spawnExplosion3D(playerGroup.position, 0xff007f, 22, 1.2);
+            playerGroup.visible = false;
+
+            const finalScore = Math.floor(score);
+            if (finalScore > bestScore) {
+                bestScore = finalScore;
+                try {
+                    localStorage.setItem('tron_paper_glider_best', String(bestScore));
+                } catch (e) {}
+            }
+
+            document.getElementById('hud-best').textContent = bestScore;
+            document.getElementById('over-score').textContent = finalScore;
+            document.getElementById('over-time').textContent = `${survivalTime.toFixed(1)}s`;
+            document.getElementById('over-rocks').textContent = rocksDestroyed;
+            document.getElementById('over-best').textContent = bestScore;
+            document.getElementById('modal-gameover').classList.remove('hidden');
+        }
+
+        /**
+         * =========================================================================
+         * CẬP NHẬT VẬT LÝ, VA CHẠM & TRANG BỊ TỰ ĐỘNG MỖI KHUNG HÌNH
+         * =========================================================================
+         */
+        let rockSpawnAccum = 0;
+        let itemSpawnAccum = 0;
+        let trailAccum = 0;
+        let hudRefreshAccum = 0;
+
+        function updateGame(dt) {
+            // Xoay nhẹ cổng chân trời ngay cả khi đang ở màn hình chờ
+            if (scene.userData.horizonPortal) {
+                scene.userData.horizonPortal.children[0].rotation.z += dt * 0.25;
+                scene.userData.horizonPortal.children[1].rotation.z -= dt * 0.45;
+            }
+
+            // Cập nhật mượt góc xoay Camera 3D từ thao tác chuột của người chơi
+            camOrbit.yaw += (camOrbit.targetYaw - camOrbit.yaw) * Math.min(1, dt * 10);
+            camOrbit.pitch += (camOrbit.targetPitch - camOrbit.pitch) * Math.min(1, dt * 10);
+
+            const camDist = 17.5;
+            const followX = planeState.x * 0.42 + Math.sin(camOrbit.yaw) * camDist;
+            const followY = planeState.y * 0.35 + Math.sin(camOrbit.pitch) * camDist + 2.2;
+            const followZ = Math.cos(camOrbit.yaw) * Math.cos(camOrbit.pitch) * camDist;
+
+            camera.position.lerp(new THREE.Vector3(followX, followY, followZ), Math.min(1, dt * 8));
+            camera.lookAt(planeState.x * 0.55, planeState.y * 0.45, -18);
+
+            if (gameState !== 'PLAYING') {
+                // Hiệu ứng máy bay giấy lơ lửng nhẹ ở màn hình chờ
+                if (gameState === 'START' && playerGroup) {
+                    const t = performance.now() * 0.002;
+                    playerGroup.position.y = Math.sin(t) * 0.55;
+                    planeBodyGroup.rotation.z = Math.sin(t * 0.8) * 0.12;
+                }
+                updateParticlesAndWaves(dt);
+                return;
+            }
+
+            // 1. Thời gian sống & tốc độ tăng dần vô hạn
+            survivalTime += dt;
+            speedMultiplier = 1.0 + Math.min(2.6, survivalTime * 0.022);
+            const worldSpeed = 52 * speedMultiplier;
+
+            // Điểm cộng liên tục theo thời gian bay & tốc độ Warp
+            score += dt * 28 * speedMultiplier;
+
+            if (planeState.invulnTimer > 0) planeState.invulnTimer = Math.max(0, planeState.invulnTimer - dt);
+            if (planeState.nukeCooldown > 0) planeState.nukeCooldown = Math.max(0, planeState.nukeCooldown - dt);
+
+            // 2. Điều khiển chuyển động Máy Bay Giấy mượt mà
+            let inputX = 0;
+            let inputY = 0;
+            if (keys['KeyA'] || keys['ArrowLeft']) inputX -= 1;
+            if (keys['KeyD'] || keys['ArrowRight']) inputX += 1;
+            if (keys['KeyW'] || keys['ArrowUp']) inputY += 1;
+            if (keys['KeyS'] || keys['ArrowDown']) inputY -= 1;
+
+            if (touchJoy.active) {
+                inputX = touchJoy.dx;
+                inputY = -touchJoy.dy;
+            } else if (mouseSteerEnabled && !camOrbit.isDragging) {
+                const targetX = mouseNorm.x * BOUNDS_X;
+                const targetY = mouseNorm.y * BOUNDS_Y;
+                inputX = THREE.MathUtils.clamp((targetX - planeState.x) * 0.18, -1, 1);
+                inputY = THREE.MathUtils.clamp((targetY - planeState.y) * 0.18, -1, 1);
+            } else if (inputX !== 0 && inputY !== 0) {
+                const inv = 1 / Math.hypot(inputX, inputY);
+                inputX *= inv;
+                inputY *= inv;
+            }
+
+            const steerSpeed = 30;
+            planeState.vx += (inputX * steerSpeed - planeState.vx) * Math.min(1, dt * 11);
+            planeState.vy += (inputY * steerSpeed - planeState.vy) * Math.min(1, dt * 11);
+
+            planeState.x = THREE.MathUtils.clamp(planeState.x + planeState.vx * dt, -BOUNDS_X, BOUNDS_X);
+            planeState.y = THREE.MathUtils.clamp(planeState.y + planeState.vy * dt, -BOUNDS_Y, BOUNDS_Y);
+
+            playerGroup.position.set(planeState.x, planeState.y, 0);
+
+            // Nghiêng cánh (Roll) và chúc/ngóc mũi (Pitch) chân thực như máy bay giấy lượn gió
+            const targetRoll = -planeState.vx * 0.026;
+            const targetPitch = planeState.vy * 0.018;
+            planeBodyGroup.rotation.z += (targetRoll - planeBodyGroup.rotation.z) * Math.min(1, dt * 12);
+            planeBodyGroup.rotation.x += (targetPitch - planeBodyGroup.rotation.x) * Math.min(1, dt * 12);
+
+            // Chớp nháy nhẹ khi vừa kích hoạt bất tử đỡ đòn
+            if (planeState.invulnTimer > 0) {
+                planeBodyGroup.visible = Math.floor(planeState.invulnTimer * 20) % 2 === 0;
+            } else {
+                planeBodyGroup.visible = true;
+            }
+
+            // Xoay hiệu ứng trang bị gắn trên máy bay
+            if (shieldVisualGroup.visible) {
+                shieldVisualGroup.userData.domeWire.rotation.y += dt * 1.4;
+                shieldVisualGroup.userData.domeWire.rotation.x += dt * 0.7;
+                shieldVisualGroup.userData.shieldRing.rotation.z -= dt * 2.5;
+            }
+            if (nukeVisualGroup.visible) {
+                nukeVisualGroup.userData.nukePods.forEach((pod, idx) => {
+                    pod.rotation.y += dt * (2.5 + idx * 0.5);
+                });
+            }
+
+            // Vệt sáng Neon kéo dài phía đuôi máy bay giấy
+            trailAccum += dt;
+            if (trailAccum >= 0.03) {
+                trailAccum = 0;
+                const trailDot = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.45, 0.08, 0.9),
+                    new THREE.MeshBasicMaterial({ color: 0x00f3ff, transparent: true, opacity: 0.75 })
+                );
+                trailDot.position.set(planeState.x, planeState.y + 0.05, 2.1);
+                scene.add(trailDot);
+                engineTrail.push({ mesh: trailDot, life: 1.0 });
+            }
+
+            // 3. Chuyển động đường hầm lưới Tron & Bầu trời sao
+            gridLines.forEach(line => {
+                line.position.z += worldSpeed * dt;
+                if (line.position.z > 24) line.position.z -= 18 * 13;
+            });
+
+            const starPosAttr = starPoints.geometry.attributes.position;
+            for (let i = 0; i < starPosAttr.count; i++) {
+                let sz = starPosAttr.getZ(i) + worldSpeed * 0.65 * dt;
+                if (sz > 24) sz = -220;
+                starPosAttr.setZ(i, sz);
+            }
+            starPosAttr.needsUpdate = true;
+
+            // 4. Súng Plasma Tự Động quét & bắn thiên thạch phía trước
+            tryAutoFireLasers(dt);
+
+            // 5. Cập nhật đường đạn Laser & kiểm tra bắn trúng thiên thạch
+            for (let i = lasers.length - 1; i >= 0; i--) {
+                const l = lasers[i];
+                l.mesh.position.addScaledVector(l.vel, dt);
+                l.life -= dt;
+
+                let hitRock = false;
+                for (let j = asteroids.length - 1; j >= 0; j--) {
+                    const rock = asteroids[j];
+                    const dist = l.mesh.position.distanceTo(rock.mesh.position);
+                    if (dist < rock.radius + 1.15) {
+                        hitRock = true;
+                        rock.hp--;
+                        spawnExplosion3D(l.mesh.position, 0xff007f, 5, 0.6);
+
+                        if (rock.hp <= 0) {
+                            sfx.rockBreak();
+                            spawnExplosion3D(rock.mesh.position, rock.edgeColor, 16, 1.0);
+                            const pts = Math.round(25 + rock.radius * 12);
+                            score += pts;
+                            rocksDestroyed++;
+                            scene.remove(rock.mesh);
+                            asteroids.splice(j, 1);
+                        }
+                        break;
+                    }
+                }
+
+                if (hitRock || l.life <= 0 || l.mesh.position.z < SPAWN_Z) {
+                    scene.remove(l.mesh);
+                    lasers.splice(i, 1);
+                }
+            }
+
+            // 6. Sinh mới Thiên Thạch & Vật Phẩm Nâng Cấp
+            rockSpawnAccum += dt * speedMultiplier;
+            const spawnInterval = Math.max(0.16, 0.42 - survivalTime * 0.0025);
+            while (rockSpawnAccum >= spawnInterval) {
+                rockSpawnAccum -= spawnInterval;
+                spawnAsteroid(SPAWN_Z);
+            }
+
+            itemSpawnAccum += dt;
+            if (itemSpawnAccum >= 4.6) {
+                itemSpawnAccum = 0;
+                spawnPowerUp();
+            }
+
+            // 7. Cập nhật Vật Phẩm Nâng Cấp & Tự động Gắn lên Máy Bay khi bay chạm vào
+            for (let i = items.length - 1; i >= 0; i--) {
+                const it = items[i];
+                it.mesh.position.z += worldSpeed * 0.82 * dt;
+                it.mesh.rotation.y += dt * 2.4;
+                it.mesh.rotation.x += dt * 1.1;
+
+                // Lực hút từ tính nhẹ khi máy bay bay gần vật phẩm
+                const distToPlayer = it.mesh.position.distanceTo(playerGroup.position);
+                if (distToPlayer < 8.5) {
+                    it.mesh.position.lerp(playerGroup.position, Math.min(1, dt * 6.5));
+                }
+
+                if (distToPlayer < it.radius + 2.35) {
+                    sfx.pickup(it.type);
+                    spawnExplosion3D(it.mesh.position, it.color, 14, 0.8);
+
+                    if (it.type === 'SHIELD') {
+                        planeState.shieldCount = Math.min(3, planeState.shieldCount + 1);
+                        score += 80;
+                        showToast(`🛡️ ĐÃ NÂNG CẤP GIÁP NEON (${planeState.shieldCount}/3)`, 'border-emerald-400 text-emerald-200');
+                    } else if (it.type === 'GUN') {
+                        planeState.gunLevel = Math.min(3, planeState.gunLevel + 1);
+                        planeState.gunTimer = Math.min(24, planeState.gunTimer + 11);
+                        score += 80;
+                        showToast(`🔫 NÂNG CẤP SÚNG AUTO CẤP ${planeState.gunLevel}!`, 'border-rose-400 text-rose-200');
+                    } else if (it.type === 'NUKE') {
+                        planeState.nukeCount = Math.min(3, planeState.nukeCount + 1);
+                        score += 100;
+                        showToast(`☢️ ĐÃ TRANG BỊ BOM HẠT NHÂN (${planeState.nukeCount}/3)`, 'border-amber-400 text-amber-200');
+                    }
+
+                    syncEquipmentVisualsAndHUD();
+                    scene.remove(it.mesh);
+                    items.splice(i, 1);
+                    continue;
+                }
+
+                if (it.mesh.position.z > 22) {
+                    scene.remove(it.mesh);
+                    items.splice(i, 1);
+                }
+            }
+
+            // 8. Cập nhật Thiên Thạch & Cơ Chế Tự Động Phòng Vệ (Bom Hạt Nhân -> Giáp -> Thua)
+            const planeHitRadius = 1.65;
+            const nukeDangerRadius = 11.5; // Bán kính nguy hiểm tự động kích hoạt Bom Hạt Nhân
+
+            for (let i = asteroids.length - 1; i >= 0; i--) {
+                const rock = asteroids[i];
+                rock.mesh.position.z += worldSpeed * dt;
+                rock.mesh.rotation.x += rock.rotVel.x * dt;
+                rock.mesh.rotation.y += rock.rotVel.y * dt;
+                rock.mesh.rotation.z += rock.rotVel.z * dt;
+
+                const dist = rock.mesh.position.distanceTo(playerGroup.position);
+
+                // TẦNG BẢO VỆ TỰ ĐỘNG 1: Nếu mang Bom Hạt Nhân và thiên thạch áp sát nguy hiểm -> Tự kích nổ!
+                if (
+                    planeState.nukeCount > 0 &&
+                    planeState.nukeCooldown <= 0 &&
+                    rock.mesh.position.z < 3.5 &&
+                    dist < rock.radius + nukeDangerRadius
+                ) {
+                    triggerAutoNuclearBlast();
+                    break; // Mảng asteroids đã được quét sạch trong vụ nổ
+                }
+
+                // Kiểm tra va chạm trực tiếp với thân máy bay giấy
+                if (dist < rock.radius + planeHitRadius) {
+                    if (planeState.invulnTimer > 0) {
+                        // Đang trong tích tắc bất tử: hất vỡ viên đá
+                        spawnExplosion3D(rock.mesh.position, 0x34d399, 12, 1.0);
+                        scene.remove(rock.mesh);
+                        asteroids.splice(i, 1);
+                        continue;
+                    }
+
+                    // TẦNG BẢO VỆ TỰ ĐỘNG 2: Giáp Năng Lượng tự động hấp thụ cú đâm và nghiền nát đá!
+                    if (planeState.shieldCount > 0) {
+                        planeState.shieldCount--;
+                        planeState.invulnTimer = 1.15;
+                        sfx.shieldBlock();
+                        spawnExplosion3D(rock.mesh.position, 0x10b981, 22, 1.25);
+                        scene.remove(rock.mesh);
+                        asteroids.splice(i, 1);
+                        rocksDestroyed++;
+                        score += 50;
+                        syncEquipmentVisualsAndHUD();
+                        showToast('🛡️ GIÁP NEON ĐÃ CHẶN VA CHẠM THIÊN THẠCH!', 'border-emerald-400 text-emerald-200');
+                        continue;
+                    }
+
+                    // Không còn Bom Hạt Nhân hay Giáp -> Máy bay giấy vỡ tan!
+                    triggerGameOver();
+                    return;
+                }
+
+                if (rock.mesh.position.z > 24) {
+                    scene.remove(rock.mesh);
+                    asteroids.splice(i, 1);
+                }
+            }
+
+            updateParticlesAndWaves(dt);
+
+            // 9. Cập nhật giao diện HUD mượt mà
+            hudRefreshAccum += dt;
+            if (hudRefreshAccum >= 0.08) {
+                hudRefreshAccum = 0;
+                document.getElementById('hud-score').textContent = Math.floor(score);
+                document.getElementById('hud-time').textContent = `${survivalTime.toFixed(1)}s`;
+                document.getElementById('hud-speed').textContent = `${speedMultiplier.toFixed(1)}x`;
+                if (planeState.gunTimer > 0) {
+                    document.getElementById('hud-gun').textContent = `LV${planeState.gunLevel} (${Math.ceil(planeState.gunTimer)}s)`;
+                }
+            }
+        }
+
+        function updateParticlesAndWaves(dt) {
+            // Mảnh vỡ 3D
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.mesh.position.addScaledVector(p.vel, dt);
+                p.mesh.rotation.x += dt * 5;
+                p.mesh.rotation.y += dt * 5;
+                p.life -= p.decay * dt;
+                p.mesh.material.opacity = Math.max(0, p.life);
+                if (p.life <= 0) {
+                    scene.remove(p.mesh);
+                    particles.splice(i, 1);
+                }
+            }
+
+            // Vệt đuôi động cơ máy bay giấy
+            for (let i = engineTrail.length - 1; i >= 0; i--) {
+                const t = engineTrail[i];
+                t.mesh.position.z += 42 * dt;
+                t.life -= dt * 3.2;
+                t.mesh.material.opacity = Math.max(0, t.life * 0.7);
+                t.mesh.scale.x = Math.max(0.1, t.life);
+                if (t.life <= 0) {
+                    scene.remove(t.mesh);
+                    engineTrail.splice(i, 1);
+                }
+            }
+
+            // Sóng xung kích Bom Hạt Nhân
+            for (let i = shockwaves.length - 1; i >= 0; i--) {
+                const sw = shockwaves[i];
+                sw.scale += dt * 55;
+                sw.alpha -= dt * 1.35;
+                sw.mesh.scale.setScalar(sw.scale);
+                sw.mesh.rotation.y += dt * 3;
+                sw.mesh.rotation.x += dt * 2;
+                sw.mesh.children.forEach(c => {
+                    c.material.opacity = Math.max(0, sw.alpha);
+                });
+                if (sw.alpha <= 0) {
+                    scene.remove(sw.mesh);
+                    shockwaves.splice(i, 1);
+                }
+            }
+        }
+
+        /**
+         * =========================================================================
+         * SỰ KIỆN BÀN PHÍM, XOAY GÓC CAMERA BẰNG CHUỘT & CẢM ỨNG DI ĐỘNG
+         * =========================================================================
+         */
+        function onWindowResize() {
+            const container = document.getElementById('canvas-container');
+            if (!container || !renderer || !camera) return;
+            const w = Math.max(300, container.clientWidth);
+            const h = Math.max(260, container.clientHeight);
+            camera.aspect = w / h;
+            camera.updateProjectionMatrix();
+            renderer.setSize(w, h);
+        }
+
+        window.addEventListener('keydown', (e) => {
+            keys[e.code] = true;
+            if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+                e.preventDefault();
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            keys[e.code] = false;
+        });
+
+        // Điều chỉnh góc nhìn Camera 3D bằng mousedown, mousemove, mouseup
+        const stageContainer = document.getElementById('canvas-container');
+
+        stageContainer.addEventListener('mousedown', (e) => {
+            if (e.target.closest('button')) return;
+            camOrbit.isDragging = true;
+            camOrbit.lastX = e.clientX;
+            camOrbit.lastY = e.clientY;
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            const rect = stageContainer.getBoundingClientRect();
+            if (rect.width > 0 && rect.height > 0) {
+                mouseNorm.x = THREE.MathUtils.clamp(((e.clientX - rect.left) / rect.width) * 2 - 1, -1, 1);
+                mouseNorm.y = THREE.MathUtils.clamp(-(((e.clientY - rect.top) / rect.height) * 2 - 1), -1, 1);
+            }
+
+            if (camOrbit.isDragging) {
+                const dx = e.clientX - camOrbit.lastX;
+                const dy = e.clientY - camOrbit.lastY;
+                camOrbit.lastX = e.clientX;
+                camOrbit.lastY = e.clientY;
+
+                camOrbit.targetYaw = THREE.MathUtils.clamp(camOrbit.targetYaw - dx * 0.0065, -0.95, 0.95);
+                camOrbit.targetPitch = THREE.MathUtils.clamp(camOrbit.targetPitch + dy * 0.0055, -0.35, 0.78);
+            }
+        });
+
+        window.addEventListener('mouseup', () => {
+            camOrbit.isDragging = false;
+        });
+
+        // Điều khiển cảm ứng mượt mà bằng Joystick ảo trên điện thoại & máy tính bảng
+        const joyUI = document.getElementById('touch-joystick-ui');
+        const knobUI = document.getElementById('touch-knob-ui');
+
+        stageContainer.addEventListener('touchstart', (e) => {
+            if (gameState !== 'PLAYING') return;
+            if (e.target.closest('button')) return;
+            e.preventDefault();
+            sfx.init();
+
+            const t = e.changedTouches[0];
+            if (!touchJoy.active && t) {
+                const rect = stageContainer.getBoundingClientRect();
+                touchJoy.active = true;
+                touchJoy.id = t.identifier;
+                touchJoy.startX = t.clientX - rect.left;
+                touchJoy.startY = t.clientY - rect.top;
+                touchJoy.dx = 0;
+                touchJoy.dy = 0;
+
+                joyUI.style.left = `${touchJoy.startX}px`;
+                joyUI.style.top = `${touchJoy.startY}px`;
+                knobUI.style.transform = 'translate(-50%, -50%)';
+                joyUI.classList.remove('hidden');
+            }
+        }, { passive: false });
+
+        stageContainer.addEventListener('touchmove', (e) => {
+            if (!touchJoy.active) return;
+            e.preventDefault();
+            const rect = stageContainer.getBoundingClientRect();
+
+            for (let i = 0; i < e.changedTouches.length; i++) {
+                const t = e.changedTouches[i];
+                if (t.identifier === touchJoy.id) {
+                    const curX = t.clientX - rect.left;
+                    const curY = t.clientY - rect.top;
+                    let rx = curX - touchJoy.startX;
+                    let ry = curY - touchJoy.startY;
+                    const dist = Math.hypot(rx, ry);
+
+                    if (dist > touchJoy.maxDist) {
+                        rx = (rx / dist) * touchJoy.maxDist;
+                        ry = (ry / dist) * touchJoy.maxDist;
+                    }
+
+                    touchJoy.dx = rx / touchJoy.maxDist;
+                    touchJoy.dy = ry / touchJoy.maxDist;
+                    knobUI.style.transform = `translate(calc(-50% + ${rx}px), calc(-50% + ${ry}px))`;
+                }
+            }
+        }, { passive: false });
+
+        function endTouchSteering(e) {
+            for (let i = 0; i < e.changedTouches.length; i++) {
+                if (e.changedTouches[i].identifier === touchJoy.id) {
+                    touchJoy.active = false;
+                    touchJoy.id = null;
+                    touchJoy.dx = 0;
+                    touchJoy.dy = 0;
+                    joyUI.classList.add('hidden');
+                }
+            }
+        }
+        stageContainer.addEventListener('touchend', endTouchSteering);
+        stageContainer.addEventListener('touchcancel', endTouchSteering);
+
+        // Sự kiện các nút điều khiển ngoài Canvas
+        document.getElementById('btn-start').addEventListener('click', startGame);
+        document.getElementById('btn-restart').addEventListener('click', startGame);
+
+        document.getElementById('btn-cam-reset').addEventListener('click', () => {
+            camOrbit.targetYaw = 0;
+            camOrbit.targetPitch = 0.16;
+            showToast('🎥 ĐÃ ĐẶT LẠI GÓC NHÌN CAMERA CHUẨN', 'border-cyan-400 text-cyan-200');
+        });
+
+        document.getElementById('btn-sound').addEventListener('click', (e) => {
+            sfx.init();
+            sfx.enabled = !sfx.enabled;
+            e.currentTarget.textContent = sfx.enabled ? '🔊' : '🔇';
+        });
+
+        document.getElementById('btn-mouse-steer').addEventListener('click', () => {
+            mouseSteerEnabled = !mouseSteerEnabled;
+            const label = document.getElementById('label-mouse-steer');
+            if (mouseSteerEnabled) {
+                label.textContent = 'BẬT (Bay theo trỏ chuột)';
+                label.className = 'text-cyan-300 font-bold';
+            } else {
+                label.textContent = 'TẮT (Kéo chuột xoay Cam)';
+                label.className = 'text-slate-400';
+            }
+        });
+
+        document.getElementById('btn-pause').addEventListener('click', (e) => {
+            if (gameState === 'PLAYING') {
+                gameState = 'PAUSED';
+                e.currentTarget.textContent = '▶️ Tiếp Tục';
+                showToast('⏸️ ĐÃ TẠM DỪNG TRÒ CHƠI', 'border-cyan-400 text-cyan-200');
+            } else if (gameState === 'PAUSED') {
+                gameState = 'PLAYING';
+                e.currentTarget.textContent = '⏸️ Tạm Dừng';
+            }
+        });
+
+        /**
+         * =========================================================================
+         * VÒNG LẶP DỰNG HÌNH CHÍNH (KHỞI CHẠY TRONG WINDOW.ONLOAD)
+         * =========================================================================
+         */
+        let prevTime = 0;
+
+        function animate(timestamp = 0) {
+            requestAnimationFrame(animate);
+
+            const dt = prevTime ? Math.min(0.05, (timestamp - prevTime) / 1000) : 0.016;
+            prevTime = timestamp;
+
+            updateGame(dt);
+            renderer.render(scene, camera);
+        }
+
+        window.onload = function () {
+            initThreeScene();
+            onWindowResize();
+            animate();
+        };
+    </script>
+</body>
+</html>
